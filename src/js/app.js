@@ -25,7 +25,7 @@ function grow(value, cls, placeholder, onInput) {
   size(); box.append(input);
   return box;
 }
-function row(...parts) { const r = el('div', 'row'); r.append(...parts); return r; }
+function row(...parts) { const r = el('div', 'row'); r.append(...parts.map(p => typeof p === 'string' ? el('span', '', p) : p)); return r; }
 
 function draw() {
   const code = $('code'), json = state.format === 'json';
