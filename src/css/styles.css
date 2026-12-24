@@ -30,7 +30,7 @@ main{display:grid;place-items:center;padding:clamp(34px,4.5vh,56px) clamp(38px,6
 .t{top:-34px}.b{bottom:-34px}
 
 /* 1u = 1px on the original 500px card, so type keeps its proportion at every size */
-#card{container-type:inline-size;position:absolute;inset:0;background:var(--window);color:var(--code);overflow:hidden;transform:rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .25s ease-out,background-color .3s;box-shadow:calc(var(--sx,0)*1px) calc(18px + var(--sy,0)*1px) 0 -8px #0003,0 40px 60px -30px #0006;font-weight:500}
+#card{container-type:inline-size;position:absolute;inset:0;background:var(--window);color:var(--code);overflow:hidden;overflow:clip;transform:rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .25s ease-out,background-color .3s;box-shadow:calc(var(--sx,0)*1px) calc(18px + var(--sy,0)*1px) 0 -8px #0003,0 40px 60px -30px #0006;font-weight:500}
 .title-bar,.toolbar,#code{--u:.2cqw}
 .title-bar{height:calc(36*var(--u));display:flex;align-items:center;padding:0 calc(12*var(--u));background:var(--bar);color:var(--title);font-size:calc(13*var(--u))}
 .dots{display:flex;gap:calc(6*var(--u));margin-right:calc(12*var(--u))}
