@@ -83,7 +83,7 @@ function fit() {
   const wide = Math.max(1, ...all.map(l => pen.measureText(l.map(p => p.text).join('')).width / 100)) * state.fontSize;
   const count = state.fields.length + (state.format === 'json' ? 2 : 0);
   const tall = count * state.fontSize * state.lineHeight;
-  scale = Math.min(1, (500 - 47 - 12) / wide, (500 / 1.75 - 68 - 24) / tall);
+  scale = Math.min(1, (500 - 47 - 26) / wide, (500 / 1.75 - 68 - 24) / tall);
   $('card').style.setProperty('--fit', scale);
   const spare = 500 / 1.75 - 68 - 12 - tall * scale;
   const more = $('code').querySelector('.new');
