@@ -1,364 +1,101 @@
-/* Base styles - Note: Core styles are now in design-system.css */
+/* A printer's proof. The sheet takes its ink from the card's theme,
+   the card is edited where it lies, and the colour bar picks the theme. */
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;min-height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto;background:var(--sheet);color:var(--on);font:600 16px/1.3 "JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;transition:background-color .45s;-webkit-font-smoothing:antialiased;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+button{border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+svg{display:block}
 
-/* Code specific font-family */
-.code-content, .window-title, .line-numbers {
-    font-family: 'Menlo', 'Consolas', 'Monaco', 'Liberation Mono', 'Lucida Console', monospace;
-}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px 32px;flex-wrap:wrap;padding:22px clamp(16px,3vw,44px)}
+h1{margin:0;font-size:clamp(16px,1.5vw,20px);font-weight:800;letter-spacing:-.03em}
+#formats{display:flex;gap:clamp(18px,2vw,30px)}
+#formats button{min-height:44px;font-weight:700;opacity:.5;border-bottom:4px solid transparent;border-top:4px solid transparent}
+#formats button[aria-checked=true]{opacity:1;border-bottom-color:currentColor}
 
-body {
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-start;
-    align-items: center;
-    overflow-x: hidden;
-    width: 100%;
-    min-height: 100vh;
-}
+main{display:grid;place-items:center;padding:clamp(34px,4.5vh,56px) clamp(38px,6vw,90px)}
+#sheet{position:relative;width:min(100%,900px,calc((100dvh - 330px)*1.75));min-width:min(100%,440px);aspect-ratio:1.75;perspective:1600px}
+/* crop marks and registration targets */
+.mark{position:absolute;width:34px;height:34px;--g:currentColor}
+.mark::before,.mark::after{content:"";position:absolute;background:currentColor}
+.mark::before{width:24px;height:2px}.mark::after{width:2px;height:24px}
+.tl{left:-34px;top:-34px}.tl::before{bottom:-1px;left:0}.tl::after{right:-1px;top:0}
+.tr{right:-34px;top:-34px}.tr::before{bottom:-1px;right:0}.tr::after{left:-1px;top:0}
+.bl{left:-34px;bottom:-34px}.bl::before{top:-1px;left:0}.bl::after{right:-1px;bottom:0}
+.br{right:-34px;bottom:-34px}.br::before{top:-1px;right:0}.br::after{left:-1px;bottom:0}
+.target{position:absolute;left:50%;width:20px;height:20px;margin-left:-10px;border:2px solid;border-radius:50%}
+.target::before,.target::after{content:"";position:absolute;background:currentColor}
+.target::before{left:50%;margin-left:-1px;width:2px;top:-7px;bottom:-7px}.target::after{top:50%;margin-top:-1px;height:2px;left:-7px;right:-7px}
+.t{top:-34px}.b{bottom:-34px}
 
-.container {
-    max-width: 800px;
-    width: 100%;
-    margin: 0 auto;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 30px;
-    padding: 20px;
-}
+/* 1u = 1px on the original 500px card, so type keeps its proportion at every size */
+#card{container-type:inline-size;position:absolute;inset:0;background:var(--window);color:var(--code);overflow:hidden;transform:rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .25s ease-out,background-color .3s;box-shadow:calc(var(--sx,0)*1px) calc(18px + var(--sy,0)*1px) 0 -8px #0003,0 40px 60px -30px #0006;font-weight:500}
+.title-bar,.toolbar,#code{--u:.2cqw}
+.title-bar{height:calc(36*var(--u));display:flex;align-items:center;padding:0 calc(12*var(--u));background:var(--bar);color:var(--title);font-size:calc(13*var(--u))}
+.dots{display:flex;gap:calc(6*var(--u));margin-right:calc(12*var(--u))}
+.dots i{width:calc(10*var(--u));height:calc(10*var(--u));border-radius:50%;background:#ff5f56}
+.dots i+i{background:#ffbd2e}.dots i+i+i{background:#27c93f}
+.more{width:calc(14*var(--u));margin-left:auto;fill:currentColor;opacity:.7}
+#extension{min-width:calc(20*var(--u));height:100%}
+#extension[aria-pressed=false]{opacity:.35;text-decoration:line-through}
+.toolbar{height:calc(32*var(--u));display:flex;align-items:center;gap:calc(12*var(--u));padding:0 calc(12*var(--u));background:var(--tool);color:var(--title)}
+.toolbar svg{width:calc(15*var(--u));height:calc(15*var(--u));fill:none;stroke:currentColor;stroke-width:2;opacity:.75}
+#code{padding:calc(12*var(--u)) 0;font-size:calc(var(--fs)*var(--fit,1)*var(--u));line-height:var(--lh);counter-reset:line}
+.row{display:flex;white-space:pre;position:relative;min-height:calc(var(--lh)*1em)}
+.row::before{counter-increment:line;content:counter(line);width:calc(35*var(--u));padding-right:calc(10*var(--u));text-align:right;color:var(--number);flex:none;margin-right:calc(12*var(--u))}
+.k{color:var(--key)}.v{color:var(--string)}
 
-.app-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    width: 100%;
-    margin-bottom: 10px;
-}
+/* inputs as wide as what they hold */
+.grow{display:inline-grid;position:relative;cursor:text}
+.grow::after{content:attr(data-v);visibility:hidden;white-space:pre;grid-area:1/1;min-width:1ch}
+.grow input{grid-area:1/1;width:100%;border:0;padding:0;margin:0;background:none;outline:0;letter-spacing:inherit;line-height:inherit;border-radius:0;caret-color:var(--code)}
+.grow input::placeholder{color:inherit;opacity:.45}
+.grow:hover input,.grow input:focus{box-shadow:0 .1em 0 -.02em currentColor}
+.cut{margin-left:.6em;opacity:0;color:var(--number);font-size:.9em;width:1.6em}
+.row:hover .cut,.row:focus-within .cut{opacity:1}
+.cut:hover{color:var(--code)}
+.add{color:var(--number);text-align:left;flex:1}
+.row.new::before{content:"+";counter-increment:none}
+.row.new{position:absolute;left:0;right:0;opacity:.8;cursor:pointer;height:calc(var(--lh)*1em)}
+.row.new button{position:absolute;inset:0}
+.row.new:hover{background:#8882}
 
-/* Card Preview styles */
-.editor-container {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    width: 100%;
-    gap: 20px;
-    transition: all 0.3s var(--transition-timing);
-    margin-bottom: 20px;
-}
+footer{display:grid;grid-template-columns:auto minmax(120px,1fr) minmax(120px,1fr) auto;gap:clamp(16px,2.4vw,40px);align-items:end;padding:22px clamp(16px,3vw,44px) 26px}
+/* the colour bar */
+#themes{display:flex}
+#themes button{width:58px;height:58px;display:grid;grid-template:1fr 1fr/1fr 1fr;position:relative}
+#themes button[aria-checked=true]{outline:4px solid var(--on);outline-offset:0;z-index:1}
+#themes button:focus-visible{outline:4px solid var(--on);outline-offset:3px;z-index:2}
+.ruler{display:grid;grid-template-columns:1fr auto;font-size:14px}
+.ruler input{grid-column:1/-1;appearance:none;-webkit-appearance:none;width:100%;height:40px;margin:4px 0 0;cursor:ew-resize;background:
+  repeating-linear-gradient(90deg,currentColor 0 2px,#0000 2px calc((100% - 2px)/var(--n))) 0 100%/100% 12px no-repeat,
+  linear-gradient(currentColor,currentColor) 0 100%/100% 2px no-repeat}
+.ruler input::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:34px;margin-top:-6px;background:var(--on);clip-path:polygon(0 0,100% 0,100% 62%,50% 100%,0 62%)}
+.ruler input::-moz-range-thumb{width:14px;height:34px;border:0;border-radius:0;background:var(--on);clip-path:polygon(0 0,100% 0,100% 62%,50% 100%,0 62%)}
+#export{height:58px;padding:0 30px;background:var(--on);color:var(--sheet);font-weight:800;font-size:17px}
+#export:disabled{opacity:.6}
 
-.section-content {
-    width: 100%;
-}
+#proof{border:0;padding:0;margin:auto;background:none;width:min(92vw,1000px);overflow:visible}
+#proof::backdrop{background:var(--sheet)}
+#proof button{display:block;width:100%}
+#proof img{display:block;width:100%;height:auto;box-shadow:0 40px 60px -30px #0006;-webkit-touch-callout:default}
 
-.card-preview {
-    width: 100%;
-    display: flex;
-    justify-content: center;
+@media(hover:none){.cut{opacity:.7}}
+@media(max-width:900px){
+  body{grid-template-rows:auto auto auto;align-content:space-between}
+  main{padding:44px 40px}
+  #sheet{width:100%;min-width:0}
+  footer{grid-template-columns:1fr 1fr;padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}
+  #themes{grid-column:1/-1}#themes button{flex:1;width:auto;height:64px}
+  #export{grid-column:1/-1;height:64px}
 }
-
-.card-window {
-    width: 100%;
-    max-width: 500px;
-    border-radius: 10px; /* Increased border-radius */
-    overflow: hidden;
-    box-shadow: var(--card-shadow); /* Ensure this uses the updated variable from design-system */
-    /* background-color will be controlled by theme variables */
-    transition: all 0.3s var(--transition-timing);
+@media(max-width:560px){
+  header{padding-bottom:6px}
+  main{padding:40px 20px}
+  .mark{transform:scale(.6)}
+  .tl{left:-20px;transform-origin:100% 100%}.tr{right:-20px;transform-origin:0 100%}.bl{left:-20px;transform-origin:100% 0}.br{right:-20px;transform-origin:0 0}
+  .tl,.tr,.bl,.br{margin:0}
+  .tl{left:-34px}.tr{right:-34px}.bl{left:-34px}.br{right:-34px}
 }
-
-.title-bar {
-    height: 36px; /* Reduced height */
-    /* background-color will be controlled by theme variables */
-    display: flex;
-    align-items: center;
-    padding: 0 12px; /* Adjusted padding */
-}
-
-.window-controls {
-    display: flex;
-    gap: 6px; /* Reduced gap */
-    margin-right: 12px; /* Adjusted margin */
-}
-
-.control {
-    width: 10px; /* Reduced size */
-    height: 10px; /* Reduced size */
-    border-radius: 50%;
-}
-
-.close {
-    background-color: #ff5f56;
-}
-
-.minimize {
-    background-color: #ffbd2e;
-}
-
-.maximize {
-    background-color: #27c93f;
-}
-
-.window-title {
-    flex-grow: 1;
-    /* color will be controlled by theme variables */
-    font-size: 13px; /* Reduced font size */
-}
-
-.window-actions {
-    /* color will be controlled by theme variables or a more neutral one */
-}
-
-.window-toolbar {
-    height: 32px; /* Adjusted height */
-    /* background-color will be controlled by theme variables */
-    display: flex;
-    align-items: center;
-    padding: 0 12px; /* Adjusted padding */
-    gap: 12px; /* Reduced gap */
-    /* color will be controlled by theme variables */
-}
-
-.editor-content {
-    display: flex;
-    padding: 12px 0; /* Adjusted padding */
-    min-height: 220px; /* Increased min-height */
-}
-
-.line-numbers {
-    width: 35px; /* Adjusted width */
-    padding: 0 10px 0 12px; /* Adjusted padding (top/bottom 0, right 10, left 12) */
-    /* color will be controlled by theme variables */
-    text-align: right;
-    user-select: none;
-    font-size: 13px; /* Reduced font size */
-    line-height: 1.5;
-}
-
-.code-content {
-    flex-grow: 1;
-    padding: 0 12px; /* Adjusted padding */
-    /* color will be controlled by theme variables */
-    font-size: 13px; /* Reduced font size */
-    line-height: 1.5;
-    white-space: pre;
-    font-family: 'Menlo', 'Consolas', 'Monaco', 'Liberation Mono', 'Lucida Console', monospace;
-}
-
-/* Controls */
-.controls-container {
-    width: 100%;
-    margin-top: 20px;
-}
-
-.controls {
-    display: flex;
-    gap: 20px; /* Increased gap */
-    align-items: center;
-    flex-wrap: wrap;
-    justify-content: center;
-    margin-bottom: 0; /* Removed margin as parent has padding */
-}
-
-.format-control, .theme-control {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.style-control {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.style-control label {
-    white-space: nowrap; /* Prevent label from wrapping */
-}
-
-.style-control input[type="number"] {
-    width: 70px; /* Adjust width as needed for number inputs */
-    padding: 8px 10px; /* Slightly adjust padding for number inputs if needed */
-    font-size: 0.9rem; /* Slightly smaller font for compact inputs */
-}
-
-.style-control input[type="text"].input-styled { /* For filename input */
-    width: 150px; /* Adjust width as needed */
-    padding: 8px 10px;
-    font-size: 0.9rem;
-}
-
-.toggle-control { /* Specific container for toggle switch if needed for alignment */
-    display: flex;
-    align-items: center;
-}
-
-.toggle-switch {
-    appearance: none;
-    width: 40px;
-    height: 22px;
-    background-color: var(--border-color);
-    border-radius: 11px;
-    position: relative;
-    cursor: pointer;
-    transition: background-color 0.3s var(--transition-timing);
-}
-
-.toggle-switch::before {
-    content: '';
-    position: absolute;
-    width: 18px;
-    height: 18px;
-    border-radius: 50%;
-    background-color: white;
-    top: 2px;
-    left: 2px;
-    transition: transform 0.3s var(--transition-timing);
-}
-
-.toggle-switch:checked {
-    background-color: var(--primary-color);
-}
-
-.toggle-switch:checked::before {
-    transform: translateX(18px);
-}
-
-select {
-    padding: 10px 12px; /* Adjusted padding */
-    border-radius: var(--input-border-radius, 0.375rem); /* Use variable from design system */
-    border: 1px solid var(--border-color); /* Use variable from design system */
-    background-color: var(--background-color); /* Use variable from design system */
-    color: var(--text-color); /* Use variable from design system */
-    outline: none;
-    font-size: 1rem; /* Consistent font size */
-}
-
-.export-btn {
-    padding: 10px 20px; /* Consistent padding */
-    /* background-color and color should be handled by .btn.primary if applied */
-    /* background-color: var(--primary-color); */ /* Example if .btn.primary is not on element */
-    /* color: white; */
-    border: none;
-    border-radius: var(--btn-border-radius, 0.375rem); /* Use variable */
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 1rem; /* Consistent font size */
-    transition: all 0.3s var(--transition-timing); /* Consistent transition */
-}
-
-/* .export-btn:hover should be handled by .btn.primary:hover if applied */
-/*
-.export-btn:hover {
-    background-color: var(--secondary-color);
-}
-*/
-
-/* Form styles */
-.form-container {
-    width: 100%;
-    background-color: var(--light-gray); /* Changed to card background color */
-    padding: 1.5rem; /* Consistent padding */
-    border-radius: var(--card-border-radius, 0.75rem); /* Use variable */
-    box-shadow: var(--card-shadow);
-    margin-bottom: 20px;
-}
-
-.fields-container {
-    display: flex;
-    flex-direction: column;
-    gap: 1rem; /* Consistent gap */
-    margin-bottom: 20px;
-}
-
-.field-row {
-    display: flex;
-    gap: 10px;
-}
-
-.field-key, .field-value {
-    flex: 1;
-}
-
-.field-key input {
-    background-color: rgba(var(--primary-color-rgb), 0.08); /* Slightly darker */
-}
-
-.field-actions {
-    display: flex;
-    justify-content: flex-start;
-}
-
-.add-btn {
-    padding: 10px 20px; /* Consistent padding */
-    /* background-color and color should be handled by .btn.primary */
-    /* background-color: var(--primary-color); */
-    /* color: white; */
-    border: none;
-    border-radius: var(--btn-border-radius, 0.375rem); /* Use variable */
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 1rem; /* Consistent font size */
-    transition: all 0.3s var(--transition-timing);
-}
-
-.add-btn:hover {
-    background-color: var(--secondary-color);
-    transform: translateY(-2px);
-}
-
-.remove-field {
-    background-color: transparent;
-    border: none;
-    color: var(--danger-color, #dc3545); /* Use danger color variable */
-    cursor: pointer;
-    font-size: 1.1rem; /* Adjusted font size */
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 34px;
-    height: 34px;
-    /* margin-top: 5px; */ /* Removed, align with flex */
-    transition: all 0.3s var(--transition-timing);
-}
-
-.remove-field:hover {
-    color: var(--danger-hover-color, #c82333); /* Use danger hover color variable */
-    transform: scale(1.1);
-}
-
-/* Responsive adjustments */
-@media (min-width: 601px) {
-    .container {
-        flex-direction: column;
-        align-items: center;
-    }
-    
-    .editor-container, 
-    .form-container,
-    .controls-container {
-        width: 100%;
-        max-width: 100%;
-    }
-}
-
-@media (max-width: 600px) {
-    .card-window {
-        max-width: 100%;
-    }
-    
-    .controls {
-        flex-direction: column;
-        align-items: stretch;
-    }
-    
-    .format-control, .theme-control {
-        width: 100%;
-    }
-    
-    .select-styled {
-        width: 100%;
-    }
-}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}#card{transform:none}}

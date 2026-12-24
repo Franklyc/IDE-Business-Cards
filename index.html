@@ -1,119 +1,49 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="light">
+<html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>IDE Business Card Generator</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">    <link rel="stylesheet" href="src/css/design-system.css">
-    <link rel="stylesheet" href="src/css/styles.css">
-    <link rel="stylesheet" href="src/css/themes.css">
-    <link rel="stylesheet" href="src/css/additional-styles.css">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IDE Business Card Generator</title>
+<meta name="theme-color" content="#bd93f9">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400..800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="src/css/styles.css">
 </head>
-<body>    <div class="container">
-        <header class="app-header">
-            <h1>IDE Business Card Generator</h1>
-            <button class="theme-toggle" aria-label="Toggle dark/light mode">
-                <i class="fas fa-moon"></i>
-            </button>
-        </header>
-        
-        <div class="editor-container section-content">
-            <div class="card-preview">
-                <div class="card-window" id="card-window">
-                    <div class="title-bar">
-                        <div class="window-controls">
-                            <span class="control close"></span>
-                            <span class="control minimize"></span>
-                            <span class="control maximize"></span>
-                        </div>
-                        <div class="window-title" id="window-title">business_card.json</div>
-                        <div class="window-actions">
-                            <i class="fas fa-ellipsis-h"></i>
-                        </div>
-                    </div>
-                    <div class="window-toolbar">
-                        <i class="far fa-file"></i>
-                        <i class="far fa-file-alt"></i>
-                        <i class="far fa-folder"></i>
-                        <i class="far fa-image"></i>
-                    </div>
-                    <div class="editor-content">
-                        <div class="line-numbers" id="line-numbers"></div>
-                        <div class="code-content" id="code-content"></div>
-                    </div>
-                </div>
-            </div>
-        </div>
-        
-        <div class="form-container card section-content">
-            <h2>Customize Your Card</h2>
-            <div class="fields-container" id="fields-container">
-                <!-- Default fields will be added via JavaScript -->
-            </div>
-            <div class="field-actions">
-                <button id="add-field-btn" class="add-btn btn primary">
-                    <i class="fas fa-plus"></i> Add Field
-                </button>
-            </div>
-        </div>        <div class="controls-container section-content card">
-            <h2>Card Styling Options</h2>
-            <div class="controls">
-                <div class="format-control">
-                    <label for="format-select">Format:</label>
-                    <select id="format-select" class="select-styled">
-                        <option value="json" selected>JSON</option>
-                        <option value="yaml">YAML</option>
-                        <option value="properties">Properties</option>
-                    </select>
-                </div>
-                
-                <div class="theme-control">
-                    <label for="theme-select">Theme:</label>
-                    <select id="theme-select" class="select-styled">
-                        <option value="dark">Dark</option>
-                        <option value="light">Light</option>
-                        <option value="monokai">Monokai</option>
-                        <option value="github">GitHub</option>
-                        <option value="tomorrow">Tomorrow Night</option>
-                        <option value="dracula" selected>Dracula</option>
-                    </select>
-                </div>
+<body class="theme-dracula">
+<header>
+  <h1>IDE Business Card Generator</h1>
+  <div id="formats" role="radiogroup" aria-label="Format"></div>
+</header>
 
-                <div class="style-control">
-                    <label for="font-size-input">Font Size (px):</label>
-                    <input type="number" id="font-size-input" class="input-styled" value="20" min="8" max="24">
-                </div>
+<main>
+  <div id="sheet">
+    <i class="mark tl"></i><i class="mark tr"></i><i class="mark bl"></i><i class="mark br"></i>
+    <i class="target t"></i><i class="target b"></i>
+    <div id="card">
+      <div class="title-bar">
+        <span class="dots"><i></i><i></i><i></i></span>
+        <label class="grow" id="filename-box"><input id="filename" aria-label="Filename" spellcheck="false" autocapitalize="off" autocomplete="off"></label>
+        <button id="extension" type="button" aria-label="Show extension" title="Show extension"></button>
+        <svg class="more" viewBox="0 0 24 24"><circle cx="4" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="20" cy="12" r="2.2"/></svg>
+      </div>
+      <div class="toolbar" id="toolbar"></div>
+      <div id="code"></div>
+    </div>
+  </div>
+</main>
 
-                <div class="style-control">
-                    <label for="line-height-input">Line Height:</label>
-                    <input type="number" id="line-height-input" class="input-styled" value="1.5" step="0.1" min="1" max="3">
-                </div>
+<footer>
+  <div id="themes" role="radiogroup" aria-label="Theme"></div>
+  <label class="ruler"><span>Font size</span><output id="fs-out"></output><input id="font-size" type="range" min="8" max="24" step="1"></label>
+  <label class="ruler"><span>Line height</span><output id="lh-out"></output><input id="line-height" type="range" min="1" max="3" step="0.1"></label>
+  <button id="export" type="button">Export PNG</button>
+</footer>
 
-                <div class="style-control">
-                    <label for="filename-input">Filename:</label>
-                    <input type="text" id="filename-input" class="input-styled" value="business_card">
-                </div>
+<dialog id="proof"><button type="button" aria-label="Close"><img alt="Exported card"></button></dialog>
 
-                <div class="style-control toggle-control">
-                    <label for="extension-toggle">Show Extension:</label>
-                    <input type="checkbox" id="extension-toggle" class="toggle-switch" checked>
-                </div>
-                
-                <button id="export-btn" class="export-btn btn primary">
-                    <i class="fas fa-download"></i> Export PNG
-                </button>
-            </div>
-        </div>
-    </div>    <footer class="app-footer">
-        <p>© 2025 IDE Business Card Generator | Made with <i class="fas fa-heart" style="color: var(--primary-color);"></i> for developers</p>
-    </footer>
-    <script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js"></script>
-    <script src="src/js/design-system.js"></script>
-    <script src="src/js/themes.js"></script>
-    <script src="src/js/export.js"></script>
-    <script src="src/js/app.js"></script>
+<script src="src/js/themes.js"></script>
+<script src="src/js/export.js"></script>
+<script src="src/js/app.js"></script>
 </body>
 </html>

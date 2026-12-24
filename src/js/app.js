@@ -1,407 +1,168 @@
-/**
- * Main application logic for the IDE Business Card Generator
- */
+(() => {
+const $ = id => document.getElementById(id);
+const FORMATS = { json: 'JSON', yaml: 'YAML', properties: 'Properties' };
+const state = {
+  fields: [['name', 'Frank'], ['title', 'ML Researcher'], ['email', 'your.email@example.com'], ['link', 'your-website.com']],
+  format: 'json', theme: 'dracula', fontSize: 20, lineHeight: 1.5, filename: 'business_card', extension: true
+};
+try { Object.assign(state, JSON.parse(localStorage.getItem('ide-card'))); } catch {}
+const keep = () => { try { localStorage.setItem('ide-card', JSON.stringify(state)); } catch {} };
 
-// Default fields for the business card
-const defaultFields = [
-    { key: 'name', value: 'Frank' },
-    { key: 'title', value: 'ML Researcher' },
-    { key: 'email', value: 'your.email@example.com' },
-    { key: 'link', value: 'your-website.com' }
-];
+/* The punctuation around a key and its value, per format */
+const shape = {
+  json: (last) => ['  "', '": ', '"', '"' + (last ? '' : ',')],
+  yaml: () => ['', ': ', '', ''],
+  properties: () => ['', '=', '', '']
+};
 
-// Current format - 'json' or 'yaml'
-let currentFormat = 'json';
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+function grow(value, cls, placeholder, onInput) {
+  const box = el('label', 'grow ' + cls), input = el('input');
+  Object.assign(input, { value, placeholder, spellcheck: false, autocapitalize: 'off', autocomplete: 'off' });
+  input.setAttribute('aria-label', placeholder);
+  const size = () => box.dataset.v = input.value || placeholder;
+  input.oninput = () => { size(); onInput(input.value); fit(); keep(); };
+  size(); box.append(input);
+  return box;
+}
+function row(...parts) { const r = el('div', 'row'); r.append(...parts); return r; }
 
-// Initialize the application
-document.addEventListener('DOMContentLoaded', () => {
-    // Initialize the card with default fields
-    initializeFields();
-    
-    // Add event listeners
-    setupEventListeners();
-    
-    // Initial card content update
-    updateCardContent();
-    
-    // Set default theme
-    applyTheme('dracula');
-    updateWindowTitleText(); // Set initial window title
-
-    // Update theme toggle based on system preference
-    const prefersDarkScheme = window.matchMedia('(prefers-color-scheme: dark)');
-    if (prefersDarkScheme.matches) {
-        document.documentElement.setAttribute('data-theme', 'dark');
-        const themeToggle = document.querySelector('.theme-toggle');
-        if (themeToggle) {
-            themeToggle.innerHTML = '<i class="fas fa-sun"></i>';
-        }
+function draw() {
+  const code = $('code'), json = state.format === 'json';
+  const rows = [];
+  if (json) rows.push(row('{'));
+  state.fields.forEach((field, i) => {
+    const [open, mid, quote, close] = shape[state.format](i === state.fields.length - 1);
+    const key = grow(field[0], 'k', 'key', v => field[0] = v);
+    const val = grow(field[1], 'v', 'value', v => field[1] = v);
+    const colon = mid.startsWith('"') ? [el('span', 'k', '"'), mid.slice(1)] : [mid];
+    const lead = open.trim() ? [open.replace('"', ''), el('span', 'k', '"')] : [open];
+    const r = row(...lead, key, ...colon, el('span', 'v', quote), val, el('span', 'v', quote), close.replace('"', ''));
+    r.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); add(i + 1); } });
+    if (state.fields.length > 1) {
+      const cut = el('button', 'cut', '×');
+      cut.type = 'button'; cut.setAttribute('aria-label', `Remove ${field[0]}`);
+      cut.onclick = () => { state.fields.splice(i, 1); draw(); };
+      r.append(cut);
     }
-});
-
-// Initialize form fields
-function initializeFields() {
-    const fieldsContainer = document.getElementById('fields-container');
-    fieldsContainer.innerHTML = '';
-    
-    defaultFields.forEach((field, index) => {
-        addFieldRow(field.key, field.value, index !== 0);
-    });
+    rows.push(r);
+  });
+  if (json) rows.push(row('}'));
+  const more = el('div', 'row new'), plus = el('button');
+  plus.type = 'button'; plus.setAttribute('aria-label', 'Add field');
+  plus.onclick = () => add(state.fields.length);
+  more.append(plus);
+  rows.push(more);
+  code.replaceChildren(...rows);
+  fit(); keep();
+}
+function add(at) {
+  state.fields.splice(at, 0, ['', '']);
+  draw();
+  $('code').querySelectorAll('.row:not(.new)')[at + (state.format === 'json' ? 1 : 0)].querySelector('input').focus();
 }
 
-// Add a new field row to the form
-function addFieldRow(key = '', value = '', removable = true) {
-    const fieldsContainer = document.getElementById('fields-container');
-    const fieldRow = document.createElement('div');
-    fieldRow.classList.add('field-row');
-    
-    fieldRow.innerHTML = `
-        <div class="field-key">
-            <input type="text" placeholder="Key" value="${key}" class="key-input">
-        </div>
-        <div class="field-value">
-            <input type="text" placeholder="Value" value="${value}" class="value-input">
-        </div>
-        ${removable ? '<button class="remove-field"><i class="fas fa-times"></i></button>' : ''}
-    `;
-    
-    // Add event listener to inputs for live update
-    const inputs = fieldRow.querySelectorAll('input');
-    inputs.forEach(input => {
-        input.addEventListener('input', updateCardContent);
-    });
-    
-    // Add event listener to remove button
-    if (removable) {
-        const removeBtn = fieldRow.querySelector('.remove-field');
-        removeBtn.addEventListener('click', () => {
-            fieldRow.remove();
-            updateCardContent();
-        });
-    }
-    
-    fieldsContainer.appendChild(fieldRow);
-    return fieldRow;
+/* What gets printed: only fields that have both a key and a value */
+function lines() {
+  const data = new Map();
+  for (const [k, v] of state.fields) if (k.trim() && v.trim()) data.set(k.trim(), v.trim());
+  const list = [...data];
+  const out = list.map(([k, v], i) => {
+    if (state.format === 'json') return [{ text: '  ' }, { text: JSON.stringify(k), role: 'key' }, { text: ': ' }, { text: JSON.stringify(v), role: 'string' }, ...(i < list.length - 1 ? [{ text: ',' }] : [])];
+    return [{ text: k, role: 'key' }, { text: shape[state.format]()[1] }, { text: v, role: 'string' }];
+  });
+  return state.format === 'json' ? [[{ text: '{' }], ...out, [{ text: '}' }]] : out;
 }
 
-// Set up event listeners
-function setupEventListeners() {
-    // Add field button
-    const addFieldBtn = document.getElementById('add-field-btn');
-    addFieldBtn.addEventListener('click', () => {
-        // Add click animation to button
-        addFieldBtn.classList.add('clicked');
-        setTimeout(() => {
-            addFieldBtn.classList.remove('clicked');
-        }, 300);
-        
-        const row = addFieldRow();
-        row.querySelector('input').focus();
-        updateCardContent();
-    });
-    
-    // Format select
-    const formatSelect = document.getElementById('format-select');
-    formatSelect.addEventListener('change', (e) => {
-        currentFormat = e.target.value;
-        // windowTitle.textContent = `business_card.${currentFormat}`; // Old logic
-        updateWindowTitleText(); // New logic
-        updateCardContent();
-    });
-
-    // Font size input
-    const fontSizeInput = document.getElementById('font-size-input');
-    fontSizeInput.addEventListener('input', applyCustomStyles);
-
-    // Line height input
-    const lineHeightInput = document.getElementById('line-height-input');
-    lineHeightInput.addEventListener('input', applyCustomStyles);
-
-    // Filename input
-    const filenameInput = document.getElementById('filename-input');
-    filenameInput.addEventListener('input', updateWindowTitleText);
-
-    // Extension toggle
-    const extensionToggle = document.getElementById('extension-toggle');
-    extensionToggle.addEventListener('change', updateWindowTitleText);
+/* Type is only ever scaled down, and only when the card would cut it off */
+const pen = document.createElement('canvas').getContext('2d');
+let scale = 1;
+function fit() {
+  pen.font = '500 100px "JetBrains Mono", Menlo, Consolas, monospace';
+  const all = lines();
+  const wide = Math.max(1, ...all.map(l => pen.measureText(l.map(p => p.text).join('')).width / 100)) * state.fontSize;
+  const count = state.fields.length + (state.format === 'json' ? 2 : 0);
+  const tall = count * state.fontSize * state.lineHeight;
+  scale = Math.min(1, (500 - 47 - 12) / wide, (500 / 1.75 - 68 - 24) / tall);
+  $('card').style.setProperty('--fit', scale);
+  const spare = 500 / 1.75 - 68 - 12 - tall * scale;
+  const more = $('code').querySelector('.new');
+  if (more) more.style.visibility = spare < state.fontSize * scale * .9 ? 'hidden' : '';
 }
 
-// Get current field data from form
-function getFieldData() {
-    const rows = document.querySelectorAll('.field-row');
-    const data = {};
-    
-    rows.forEach(row => {
-        const keyInput = row.querySelector('.key-input');
-        const valueInput = row.querySelector('.value-input');
-        
-        const key = keyInput.value.trim();
-        const value = valueInput.value.trim();
-        
-        if (key && value) {
-            data[key] = value;
-        }
-    });
-    
-    return data;
+function name() {
+  $('filename-box').dataset.v = $('filename').value || 'business_card';
+  $('extension').textContent = '.' + state.format;
+  $('extension').setAttribute('aria-pressed', state.extension);
+}
+const title = () => (state.filename.trim() || 'business_card') + (state.extension ? '.' + state.format : '');
+
+function ink() {
+  const t = THEMES[state.theme];
+  for (const k in t) document.body.style.setProperty('--' + k, t[k]);
+  document.querySelector('meta[name=theme-color]').content = t.sheet;
+  for (const b of $('themes').children) b.setAttribute('aria-checked', b.dataset.theme === state.theme);
+  for (const b of $('formats').children) b.setAttribute('aria-checked', b.dataset.format === state.format);
+  $('card').style.setProperty('--fs', state.fontSize);
+  $('card').style.setProperty('--lh', state.lineHeight);
+  $('fs-out').textContent = state.fontSize; $('lh-out').textContent = state.lineHeight.toFixed(1);
 }
 
-// Format data as JSON, YAML, or Properties
-function formatData(data) {
-    if (currentFormat === 'json') {
-        return formatAsJSON(data);
-    } else if (currentFormat === 'yaml') {
-        return formatAsYAML(data);
-    } else if (currentFormat === 'properties') {
-        return formatAsProperties(data);
-    } else {
-        // Default to JSON if format is unknown
-        return formatAsJSON(data);
-    }
+for (const id in THEMES) {
+  const t = THEMES[id], b = el('button');
+  b.type = 'button'; b.dataset.theme = id; b.title = t.label;
+  b.setAttribute('role', 'radio'); b.setAttribute('aria-label', t.label);
+  for (const c of [t.window, t.key, t.string, t.sheet]) { const i = el('i'); i.style.background = c; b.append(i); }
+  b.onclick = () => { state.theme = id; ink(); keep(); };
+  $('themes').append(b);
+}
+for (const id in FORMATS) {
+  const b = el('button', '', FORMATS[id]);
+  b.type = 'button'; b.dataset.format = id; b.setAttribute('role', 'radio');
+  b.onclick = () => { state.format = id; ink(); name(); draw(); };
+  $('formats').append(b);
+}
+$('toolbar').innerHTML = TOOL_ICONS.map(d => `<svg viewBox="0 0 24 24"><path d="${d}"/></svg>`).join('');
+$('filename').value = state.filename;
+$('filename').placeholder = 'business_card';
+$('filename').oninput = e => { state.filename = e.target.value; name(); keep(); };
+$('extension').onclick = () => { state.extension = !state.extension; name(); keep(); };
+$('font-size').value = state.fontSize; $('line-height').value = state.lineHeight;
+$('font-size').style.setProperty('--n', 16); $('line-height').style.setProperty('--n', 20);
+$('font-size').oninput = e => { state.fontSize = +e.target.value; ink(); fit(); keep(); };
+$('line-height').oninput = e => { state.lineHeight = +e.target.value; ink(); fit(); keep(); };
+
+/* The card leans toward the pointer */
+if (matchMedia('(hover:hover) and (prefers-reduced-motion:no-preference)').matches) {
+  addEventListener('pointermove', e => {
+    if ($('card').contains(document.activeElement)) return lean(0, 0);
+    lean(e.clientX / innerWidth - .5, e.clientY / innerHeight - .5);
+  });
+  document.addEventListener('focusin', () => lean(0, 0));
+}
+function lean(x, y) {
+  const s = $('card').style;
+  s.setProperty('--ry', x * 9 + 'deg'); s.setProperty('--rx', y * -9 + 'deg');
+  s.setProperty('--sx', x * -26); s.setProperty('--sy', y * -10);
 }
 
-// Format data as pretty JSON
-function formatAsJSON(data) {
-    const jsonString = JSON.stringify(data, null, 2);
-    return jsonString;
-}
+$('export').onclick = async () => {
+  $('export').disabled = true;
+  try {
+    const blob = await renderCard({ lines: lines(), theme: THEMES[state.theme], title: title(), fontSize: state.fontSize * scale, lineHeight: state.lineHeight });
+    const url = URL.createObjectURL(blob);
+    const img = $('proof').querySelector('img');
+    if (img.src) URL.revokeObjectURL(img.src);
+    img.src = url;
+    $('proof').showModal();
+    const a = el('a'); a.href = url; a.download = 'dev-card.png'; a.click();
+  } finally { $('export').disabled = false; }
+};
+$('proof').onclick = () => $('proof').close();
 
-// Format data as YAML
-function formatAsYAML(data) {
-    let yaml = '';
-    for (const key in data) {
-        yaml += `${key}: ${data[key]}\n`;
-    }
-    return yaml.trim(); // Trim trailing newline
-}
+// iOS zooms the page when a field under 16px takes focus; this stops that and leaves pinching alone
+if (/iP(hone|ad|od)/.test(navigator.userAgent)) document.querySelector('meta[name=viewport]').content += ', maximum-scale=1';
 
-// Format data as Properties (KEY=Value)
-function formatAsProperties(data) {
-    let propertiesString = '';
-    for (const key in data) {
-        if (Object.hasOwnProperty.call(data, key)) {
-            propertiesString += `${key}=${data[key]}\n`;
-        }
-    }
-    return propertiesString.trim(); // Trim trailing newline
-}
-
-// Update the card content based on form data
-function updateCardContent() {
-    const codeContent = document.getElementById('code-content');
-    const lineNumbers = document.getElementById('line-numbers');
-    const data = getFieldData();
-    
-    // Format the data as JSON or YAML
-    const formattedData = formatData(data);
-    
-    // Split the formatted data into lines
-    const lines = formattedData.split('\n');
-    
-    // Update line numbers
-    lineNumbers.innerHTML = '';
-    for (let i = 1; i <= lines.length; i++) {
-        const lineNumber = document.createElement('div');
-        lineNumber.textContent = i;
-        lineNumbers.appendChild(lineNumber);
-    }
-    
-    // Update code content with syntax highlighting
-    codeContent.innerHTML = '';
-    if (currentFormat === 'json') {
-        // Apply JSON syntax highlighting
-        lines.forEach(line => {
-            const lineElement = document.createElement('div');
-            
-            // Check if line contains a property
-            if (line.includes(':')) {
-                const parts = line.split(':');
-                const propertyPart = parts[0];
-                const valuePart = parts.slice(1).join(':');
-                
-                // Handle property and string value
-                if (propertyPart.includes('"')) {
-                    const propertyName = document.createElement('span');
-                    propertyName.classList.add('property');
-                    propertyName.textContent = propertyPart;
-                    lineElement.appendChild(propertyName);
-                } else {
-                    lineElement.textContent += propertyPart;
-                }
-                
-                lineElement.textContent += ':';
-                
-                if (valuePart.includes('"')) {
-                    const valueSpan = document.createElement('span');
-                    valueSpan.classList.add('string');
-                    valueSpan.textContent = valuePart;
-                    lineElement.appendChild(valueSpan);
-                } else {
-                    lineElement.textContent += valuePart;
-                }
-            } else {
-                // Handle braces and other characters
-                lineElement.textContent = line;
-            }
-            
-            codeContent.appendChild(lineElement);
-        });
-    } else if (currentFormat === 'yaml') { // Explicitly check for yaml
-        // Apply YAML syntax highlighting
-        lines.forEach(line => {
-            const lineElement = document.createElement('div');
-            
-            if (line.includes(':')) {
-                const parts = line.split(/:(.*)/s); // Split only on the first colon
-                const propertyPart = parts[0];
-                const valuePart = parts[1] || ''; // Handle cases with no value after colon
-                
-                const propertyName = document.createElement('span');
-                propertyName.classList.add('property');
-                propertyName.textContent = propertyPart;
-                lineElement.appendChild(propertyName);
-                
-                const colon = document.createTextNode(':');
-                lineElement.appendChild(colon);
-                
-                const valueSpan = document.createElement('span');
-                valueSpan.classList.add('string');
-                valueSpan.textContent = valuePart;
-                lineElement.appendChild(valueSpan);
-            } else {
-                lineElement.textContent = line;
-            }
-            
-            codeContent.appendChild(lineElement);
-        });
-    } else if (currentFormat === 'properties') {
-        // Apply Properties syntax highlighting
-        lines.forEach(line => {
-            const lineElement = document.createElement('div');
-            if (line.includes('=')) {
-                const parts = line.split(/=(.*)/s); // Split only on the first equals sign
-                const keyPart = parts[0];
-                const valuePart = parts[1] || ''; // Handle cases with no value after equals
-
-                const keySpan = document.createElement('span');
-                keySpan.classList.add('property'); // Use 'property' class for keys
-                keySpan.textContent = keyPart;
-                lineElement.appendChild(keySpan);
-
-                const equalsSign = document.createTextNode('=');
-                lineElement.appendChild(equalsSign);
-
-                const valueSpan = document.createElement('span');
-                valueSpan.classList.add('string'); // Use 'string' class for values
-                valueSpan.textContent = valuePart;
-                lineElement.appendChild(valueSpan);
-            } else {
-                // Potentially for comments (e.g. lines starting with #) or empty lines
-                if (line.trim().startsWith('#')) {
-                    const commentSpan = document.createElement('span');
-                    commentSpan.classList.add('comment');
-                    commentSpan.textContent = line;
-                    lineElement.appendChild(commentSpan);
-                } else {
-                    lineElement.textContent = line;
-                }
-            }
-            codeContent.appendChild(lineElement);
-        });
-    } else {
-        // Fallback for any other unknown format (or if you want a plain text view)
-        lines.forEach(line => {
-            const lineElement = document.createElement('div');
-            lineElement.textContent = line;
-            codeContent.appendChild(lineElement);
-        });
-    }
-    
-    // Apply custom font size and line height first, then adjust if no custom font size is set
-    applyCustomStyles(); // Apply user-defined styles
-    adjustFontSize(); // Dynamically adjust font size if not set by user
-}
-
-// Dynamically adjust font size based on content amount
-function adjustFontSize() {
-    const codeContent = document.getElementById('code-content');
-    const lineNumbers = document.getElementById('line-numbers');
-    const fontSizeInput = document.getElementById('font-size-input');
-
-    // If user has set a font size, respect it and do not auto-adjust
-    if (fontSizeInput.value && parseFloat(fontSizeInput.value) > 0) {
-        // Ensure line numbers also get this font size if not handled by applyCustomStyles directly for line numbers
-        // applyCustomStyles already handles codeContent, this is a fallback or explicit set for lineNumbers
-        // lineNumbers.style.fontSize = `${parseFloat(fontSizeInput.value)}px`;
-        return;
-    }
-
-    const lineCount = codeContent.childElementCount;
-    
-    // Base size for auto-adjustment
-    let fontSize = 14;
-    
-    // Adjust based on number of lines
-    if (lineCount <= 3) {
-        fontSize = 18; // Larger font for very little content
-    } else if (lineCount <= 6) {
-        fontSize = 16; // Medium font for small content
-    } else if (lineCount <= 10) {
-        fontSize = 14; // Default font size
-    } else if (lineCount <= 15) {
-        fontSize = 12; // Smaller font for more content
-    } else {
-        fontSize = 10; // Very small font for lots of content
-    }
-    
-    // Apply the font size
-    codeContent.style.fontSize = `${fontSize}px`;
-    document.getElementById('line-numbers').style.fontSize = `${fontSize}px`;
-}
-
-// Apply custom styles from input fields
-function applyCustomStyles() {
-    const codeContent = document.getElementById('code-content');
-    const lineNumbers = document.getElementById('line-numbers');
-    const fontSizeInput = document.getElementById('font-size-input');
-    const lineHeightInput = document.getElementById('line-height-input');
-
-    const fontSize = fontSizeInput.value;
-    const lineHeight = lineHeightInput.value;
-
-    if (fontSize && parseFloat(fontSize) > 0) {
-        const newFontSize = `${parseFloat(fontSize)}px`;
-        codeContent.style.fontSize = newFontSize;
-        lineNumbers.style.fontSize = newFontSize; // Also apply to line numbers
-    } else {
-        // If font size input is cleared, let adjustFontSize handle it or reset to a default
-        // For now, if cleared, adjustFontSize will take over.
-        // Alternatively, reset to a default:
-        // codeContent.style.fontSize = '14px';
-        // lineNumbers.style.fontSize = '14px';
-    }
-
-    if (lineHeight && parseFloat(lineHeight) > 0) {
-        codeContent.style.lineHeight = lineHeight;
-        lineNumbers.style.lineHeight = lineHeight; // Also apply to line numbers
-    } else {
-        // Reset to a default if cleared
-        // codeContent.style.lineHeight = '1.5';
-        // lineNumbers.style.lineHeight = '1.5';
-    }
-}
-
-// Update the window title text based on custom filename and format
-function updateWindowTitleText() {
-    const windowTitleElement = document.getElementById('window-title');
-    const filenameInput = document.getElementById('filename-input');
-    const extensionToggle = document.getElementById('extension-toggle');
-
-    let filenameBase = filenameInput.value.trim() || 'business_card'; // Default if empty
-    let title = filenameBase;
-
-    if (extensionToggle.checked) {
-        title += `.${currentFormat}`;
-    }
-    windowTitleElement.textContent = title;
-}
+ink(); name(); draw();
+document.fonts.ready.then(fit);
+})();
